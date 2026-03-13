@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procuradoria Fiscal — Mossoró/RN</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f7f5;--surface:#fff;--surface2:#f1efea;
+  --border:rgba(0,0,0,.09);--border2:rgba(0,0,0,.16);
+  --text:#1a1a18;--text2:#5f5e5a;--text3:#888780;
+  --blue:#185FA5;--blue-bg:#E6F1FB;--blue-dk:#0C447C;
+  --green:#0F6E56;--green-bg:#E1F5EE;--green-dk:#085041;
+  --amber:#854F0B;--amber-bg:#FAEEDA;--amber-dk:#633806;
+  --red:#A32D2D;--red-bg:#FCEBEB;--red-dk:#791F1F;
+  --gray:#5F5E5A;--gray-bg:#F1EFE8;
+  --r:8px;--rl:12px;--sh:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04)
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+
+/* ── SETUP SCREEN ── */
+#setup-screen{display:none;min-height:100vh;align-items:center;justify-content:center;background:var(--bg);padding:1rem}
+.setup-box{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rl);padding:2rem;width:100%;max-width:540px;box-shadow:var(--sh)}
+.setup-box h2{font-size:16px;font-weight:600;margin-bottom:.25rem}
+.setup-box p{font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:1rem}
+.step{background:var(--surface2);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1rem;border:0.5px solid var(--border)}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:var(--blue);color:#fff;border-radius:50%;font-size:12px;font-weight:700;margin-right:8px;flex-shrink:0}
+.step-title{font-size:13px;font-weight:600;display:flex;align-items:center;margin-bottom:.5rem}
+.step p{font-size:12px;color:var(--text2);margin-bottom:.5rem}
+.step code{display:block;background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--r);padding:8px 12px;font-size:12px;font-family:monospace;word-break:break-all;margin:.5rem 0;cursor:pointer;position:relative}
+.step code:hover::after{content:'Clique para copiar';position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--blue);font-family:inherit}
+.url-input{width:100%;padding:9px 12px;border:0.5px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface);color:var(--text);outline:none;margin:.5rem 0}
+.url-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1)}
+.badge-ok{display:inline-block;background:var(--green-bg);color:var(--green-dk);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-err{display:inline-block;background:var(--red-bg);color:var(--red-dk);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+
+/* ── LOGIN ── */
+#login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.login-box{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rl);padding:2.5rem 2rem;width:100%;max-width:380px;box-shadow:var(--sh)}
+.login-logo{text-align:center;margin-bottom:1.75rem}
+.login-logo .ic{font-size:38px;margin-bottom:8px}
+.login-logo h1{font-size:16px;font-weight:600}
+.login-logo p{font-size:12px;color:var(--text2);margin-top:2px}
+.f-label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px;margin-top:14px}
+.f-input{width:100%;padding:9px 12px;border:0.5px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface);color:var(--text);outline:none}
+.f-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1)}
+.btn-login{width:100%;margin-top:1.25rem;padding:10px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:500;cursor:pointer;transition:background .15s}
+.btn-login:hover{background:var(--blue-dk)}
+.login-hint{font-size:11px;color:var(--text3);text-align:center;margin-top:1rem;line-height:1.5}
+.link-setup{color:var(--blue);cursor:pointer;font-size:12px;text-align:center;display:block;margin-top:.75rem}
+
+/* ── APP ── */
+#app{display:none}
+.topbar{background:var(--surface);border-bottom:0.5px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-brand h1{font-size:15px;font-weight:600}
+.topbar-brand span{font-size:11px;color:var(--text2);display:block}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.user-chip{display:flex;align-items:center;gap:8px;background:var(--surface2);border:0.5px solid var(--border);border-radius:20px;padding:5px 12px 5px 6px}
+.avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.avatar.gestor{background:var(--blue)}
+.avatar.procurador{background:var(--green)}
+.user-name{font-size:12px;font-weight:500}
+.user-role{font-size:10px;color:var(--text2)}
+.btn-logout{font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:var(--r)}
+.btn-logout:hover{background:var(--surface2);color:var(--text)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:4px}
+.sync-dot.syncing{background:var(--amber);animation:pulse 1s infinite}
+.sync-dot.err{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sync-label{font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px}
+
+.main{max-width:1120px;margin:0 auto;padding:1.5rem}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:1.5rem}
+.metric{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rl);padding:14px 16px;box-shadow:var(--sh)}
+.m-label{font-size:11px;color:var(--text2);margin-bottom:6px;font-weight:500}
+.m-val{font-size:26px;font-weight:600}
+.c-blue{color:var(--blue)}.c-red{color:var(--red)}.c-amber{color:var(--amber)}.c-green{color:var(--green)}.c-gray{color:var(--gray)}
+
+/* TABS */
+.tabs{display:flex;gap:2px;border-bottom:0.5px solid var(--border);margin-bottom:1.25rem}
+.tab{padding:9px 18px;font-size:13px;cursor:pointer;color:var(--text2);border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .12s;font-family:inherit}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:500}
+.tab:hover:not(.active){color:var(--text)}
+
+/* CARDS */
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rl);padding:1.25rem;margin-bottom:1rem;box-shadow:var(--sh)}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.card-title{font-size:13px;font-weight:600}
+
+/* FILTER */
+.filter-bar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:1rem}
+.filter-bar label{font-size:11px;color:var(--text2);margin-bottom:3px;display:block}
+.filter-bar input,.filter-bar select{width:100%;padding:7px 10px;border:0.5px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface);color:var(--text);outline:none}
+.filter-bar input:focus,.filter-bar select:focus{border-color:var(--blue)}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;font-size:11px;font-weight:600;color:var(--text2);padding:8px 10px;border-bottom:0.5px solid var(--border2);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}
+tbody tr{border-bottom:0.5px solid var(--border);transition:background .08s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+tbody td{padding:10px;vertical-align:middle}
+.td-num{font-weight:500;font-family:'Courier New',monospace;font-size:12px}
+.td-val{font-weight:500;text-align:right}
+.td-max{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty-row{text-align:center;padding:2.5rem;color:var(--text2)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-pend{background:var(--amber-bg);color:var(--amber-dk)}
+.b-baix{background:var(--green-bg);color:var(--green-dk)}
+.b-obit{background:var(--red-bg);color:var(--red-dk)}
+.b-1184{background:var(--blue-bg);color:var(--blue-dk)}
+
+/* BUTTONS */
+.btn{padding:8px 16px;font-size:13px;border-radius:var(--r);cursor:pointer;border:0.5px solid var(--border2);background:var(--surface);color:var(--text);font-family:inherit;transition:all .1s;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(.98)}
+.btn.prim{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.prim:hover{background:var(--blue-dk);border-color:var(--blue-dk)}
+.btn.succ{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.succ:hover{background:var(--green-dk);border-color:var(--green-dk)}
+.btn.sm{padding:5px 12px;font-size:12px}
+.btn.ico{padding:5px 8px}
+.btn-row{display:flex;justify-content:flex-end;gap:8px;margin-top:1.25rem}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* FORM */
+.fg{display:flex;flex-direction:column}
+.fg label{font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:500}
+.fg input,.fg select,.fg textarea{padding:8px 11px;border:0.5px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface);color:var(--text);outline:none;font-family:inherit}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1)}
+.fg textarea{resize:vertical;min-height:70px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+.mt{margin-top:12px}
+
+/* TIPO SELECTOR */
+.tipo-sel{display:flex;gap:10px;margin-bottom:4px}
+.tipo-opt{flex:1;border:1.5px solid var(--border2);border-radius:var(--rl);padding:12px;cursor:pointer;transition:all .12s}
+.tipo-opt:hover{border-color:var(--blue)}
+.tipo-opt.sel-obit{border-color:var(--red);background:var(--red-bg)}
+.tipo-opt.sel-1184{border-color:var(--blue);background:var(--blue-bg)}
+.tipo-opt-icon{font-size:22px;margin-bottom:4px}
+.tipo-opt-title{font-size:13px;font-weight:600}
+.tipo-opt-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.tipo-opt.sel-obit .tipo-opt-sub{color:var(--red)}
+.tipo-opt.sel-1184 .tipo-opt-sub{color:var(--blue)}
+.info-box{background:var(--surface2);border-left:3px solid var(--blue);border-radius:0 var(--r) var(--r) 0;padding:10px 12px;font-size:12px;color:var(--text2);line-height:1.55;margin:8px 0}
+.info-box.red{border-color:var(--red)}
+.divider{border:none;border-top:0.5px solid var(--border);margin:1rem 0}
+.sec{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;margin-top:4px}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--rl);border:0.5px solid var(--border);padding:1.5rem;width:100%;max-width:620px;box-shadow:0 8px 32px rgba(0,0,0,.15)}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.modal-title{font-size:15px;font-weight:600}
+.btn-close{background:none;border:none;font-size:20px;color:var(--text2);cursor:pointer;line-height:1;padding:2px 6px;border-radius:var(--r)}
+.btn-close:hover{background:var(--surface2)}
+
+/* DETALHE */
+.det-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.det-item label{font-size:11px;color:var(--text2);display:block;margin-bottom:2px;font-weight:500}
+.det-item span{font-size:13px}
+.det-full{grid-column:1/-1}
+.log-item{font-size:12px;color:var(--text2);padding:5px 0;border-bottom:0.5px solid var(--border)}
+.log-item:last-child{border-bottom:none}
+
+/* RELATÓRIO */
+.r-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:1.25rem}
+.rstat{background:var(--surface2);border-radius:var(--r);padding:12px 14px}
+.rstat-label{font-size:11px;color:var(--text2);margin-bottom:4px}
+.rstat-val{font-size:20px;font-weight:600}
+
+/* CHIPS */
+.dias-chip{font-size:11px;padding:2px 7px;border-radius:10px;font-weight:500}
+.d-ok{background:var(--green-bg);color:var(--green-dk)}
+.d-al{background:var(--amber-bg);color:var(--amber-dk)}
+.d-lt{background:var(--red-bg);color:var(--red-dk)}
+
+/* LOADING */
+#loading-overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:9000;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+#loading-overlay.show{display:flex}
+.spinner{width:32px;height:32px;border:3px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--green);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;transition:all .2s;pointer-events:none;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.err{background:var(--red)}
+
+@media(max-width:768px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .filter-bar{grid-template-columns:1fr 1fr}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .r-stats{grid-template-columns:repeat(2,1fr)}
+  .det-grid{grid-template-columns:1fr}
+  .tipo-sel{flex-direction:column}
+  .btn-group{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <h2>⚙️ Configuração inicial</h2>
+    <p>Siga os passos abaixo para conectar o sistema ao Google Sheets. Feito uma única vez — depois basta entrar normalmente.</p>
+
+    <div class="step">
+      <div class="step-title"><span class="step-num">1</span>Crie a planilha no Google Sheets</div>
+      <p>Acesse <strong>sheets.google.com</strong>, crie uma planilha em branco e nomeie como <em>"Procuradoria Fiscal Mossoró"</em>.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><span class="step-num">2</span>Abra o Google Apps Script</div>
+      <p>Na planilha, clique em <strong>Extensões → Apps Script</strong>. Apague o código existente e cole o conteúdo do arquivo <code>BACKEND_google_apps_script.js</code> que você baixou.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><span class="step-num">3</span>Publique como Web App</div>
+      <p>Clique em <strong>Implantar → Nova implantação → Web App</strong>.<br>
+      Configure:<br>
+      • <em>Executar como:</em> Eu (sua conta Google)<br>
+      • <em>Quem tem acesso:</em> Qualquer pessoa<br>
+      Clique em <strong>Implantar</strong> e autorize as permissões. Copie a URL gerada.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><span class="step-num">4</span>Cole a URL aqui</div>
+      <input class="url-input" id="setup-url" type="url" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" />
+      <div id="test-result" style="margin-top:6px;font-size:12px;"></div>
+      <div class="btn-group" style="margin-top:10px;">
+        <button class="btn sm" onclick="testarURL()">🔗 Testar conexão</button>
+        <button class="btn sm prim" onclick="salvarURL()">✔ Salvar e continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="ic">⚖️</div>
+      <h1>Procuradoria Fiscal</h1>
+      <p>Município de Mossoró — RN</p>
+    </div>
+    <label class="f-label">Seu nome completo</label>
+    <input class="f-input" type="text" id="login-nome" placeholder="Dr(a). Nome Sobrenome" />
+    <label class="f-label">Perfil de acesso</label>
+    <select class="f-input" id="login-perfil">
+      <option value="">Selecione...</option>
+      <option value="procurador">Procurador(a) Fiscal</option>
+      <option value="gestor">Gestor(a) / Responsável por baixas</option>
+    </select>
+    <button class="btn-login" onclick="doLogin()">Entrar</button>
+    <p class="login-hint">Dados sincronizados em tempo real via Google Sheets.</p>
+    <span class="link-setup" onclick="irSetup()">⚙️ Reconfigurar URL do backend</span>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <span style="font-size:20px">⚖️</span>
+      <div>
+        <h1>Procuradoria Fiscal — Mossoró/RN</h1>
+        <span>Controle de Execuções Extintas</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="sync-label"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado</span></div>
+      <div class="user-chip">
+        <div class="avatar" id="av"></div>
+        <div><div class="user-name" id="t-nome"></div><div class="user-role" id="t-perfil"></div></div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Sair</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="metrics">
+      <div class="metric"><div class="m-label">Total registros</div><div class="m-val c-blue" id="m-total">—</div></div>
+      <div class="metric"><div class="m-label">Óbito antes citação</div><div class="m-val c-red" id="m-obito">—</div></div>
+      <div class="metric"><div class="m-label">Tema 1184 STF</div><div class="m-val c-amber" id="m-1184">—</div></div>
+      <div class="metric"><div class="m-label">Pendentes</div><div class="m-val c-gray" id="m-pend">—</div></div>
+      <div class="metric"><div class="m-label">Baixados</div><div class="m-val c-green" id="m-baix">—</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-pendentes" onclick="switchTab('pendentes')">Pendentes</button>
+      <button class="tab" id="tab-todos" onclick="switchTab('todos')">Todos os registros</button>
+      <button class="tab" id="tab-meus" onclick="switchTab('meus')">Meus registros</button>
+      <button class="tab" id="tab-relatorio" onclick="switchTab('relatorio')">Relatório mensal</button>
+    </div>
+
+    <!-- LISTA -->
+    <div id="view-lista">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title" id="lista-title">Pendentes de baixa</span>
+          <div class="btn-group">
+            <button class="btn sm" onclick="exportarExcel()">📥 Exportar Excel</button>
+            <button class="btn sm" onclick="carregarRegistros(true)">🔄 Atualizar</button>
+            <button class="btn sm prim" onclick="abrirModal()">+ Nova informação</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <div><label>Buscar</label><input type="text" id="search" placeholder="Número, CDA, executado..." oninput="renderTabela()" /></div>
+          <div><label>Tipo</label><select id="f-tipo" onchange="renderTabela()"><option value="">Todos</option><option value="obito">Óbito antes citação</option><option value="1184">Tema 1184 STF</option></select></div>
+          <div><label>Status</label><select id="f-status" onchange="renderTabela()"><option value="">Todos</option><option value="pendente">Pendente</option><option value="baixado">Baixado</option></select></div>
+          <div><label>Período</label><input type="month" id="f-mes" onchange="renderTabela()" /></div>
+          <div><button class="btn sm" onclick="limparF()">Limpar</button></div>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr>
+          <th>Nº Processo</th><th>CDA</th><th>Executado</th><th>Tipo</th>
+          <th>Vara</th><th class="text-right">Valor (R$)</th>
+          <th>Registrado por</th><th>Data</th><th>Em aberto</th><th>Status</th><th>Ações</th>
+        </tr></thead><tbody id="tbody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- RELATÓRIO -->
+    <div id="view-relatorio" style="display:none">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Relatório Mensal</span>
+          <button class="btn sm" onclick="exportarRelatorio()">📥 Exportar Excel</button>
+        </div>
+        <div style="display:flex;gap:10px;margin-bottom:1rem;align-items:flex-end">
+          <div><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Mês de referência</label>
+          <input type="month" id="r-mes" onchange="renderRelatorio()" style="padding:7px 10px;border:0.5px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface);color:var(--text);outline:none" /></div>
+        </div>
+        <div class="r-stats" id="r-stats"></div>
+        <div class="tbl-wrap" id="r-table"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOVO REGISTRO -->
+<div class="modal-bg" id="modal-novo" onclick="closeBg(event,'modal-novo')">
+  <div class="modal">
+    <div class="modal-hdr"><span class="modal-title">Informar execução extinta</span><button class="btn-close" onclick="closeM('modal-novo')">×</button></div>
+    <div class="sec">Tipo de extinção</div>
+    <div class="tipo-sel">
+      <div class="tipo-opt sel-obit" id="opt-obit" onclick="selTipo('obito')">
+        <div class="tipo-opt-icon">⚰️</div><div class="tipo-opt-title">Óbito antes da citação</div><div class="tipo-opt-sub">Art. 485, IX do CPC</div>
+      </div>
+      <div class="tipo-opt" id="opt-1184" onclick="selTipo('1184')">
+        <div class="tipo-opt-icon">⚖️</div><div class="tipo-opt-title">Tema 1184 STF</div><div class="tipo-opt-sub">Execução de baixo valor</div>
+      </div>
+    </div>
+    <div class="info-box" id="tipo-info"></div>
+    <hr class="divider">
+    <div class="sec">Dados da execução fiscal</div>
+    <div class="grid3">
+      <div class="fg full"><label>Nº do processo <span style="color:var(--red)">*</span></label><input type="text" id="f-num" placeholder="0001234-56.2019.8.20.0110" /></div>
+      <div class="fg"><label>Nº da CDA <span style="color:var(--red)">*</span></label><input type="text" id="f-cda" placeholder="2019.0001.0001-0" /></div>
+      <div class="fg"><label>Vara / Juízo</label><input type="text" id="f-vara" placeholder="1ª Vara da Fazenda" /></div>
+      <div class="fg"><label>Valor da dívida (R$) <span style="color:var(--red)">*</span></label><input type="number" id="f-val" step="0.01" min="0" placeholder="0,00" /></div>
+    </div>
+    <div class="grid2 mt">
+      <div class="fg"><label>Executado <span style="color:var(--red)">*</span></label><input type="text" id="f-exec" placeholder="Nome completo" /></div>
+      <div class="fg"><label>CPF / CNPJ</label><input type="text" id="f-cpf" placeholder="000.000.000-00" /></div>
+    </div>
+    <div class="grid3 mt">
+      <div class="fg"><label>Exercício fiscal</label><input type="text" id="f-exer" maxlength="4" placeholder="ex: 2018" /></div>
+      <div class="fg"><label>Data do evento / certidão</label><input type="date" id="f-dfato" /></div>
+      <div class="fg"><label>Procurador responsável</label><input type="text" id="f-autor" readonly style="background:var(--surface2)" /></div>
+    </div>
+    <div class="fg mt"><label>Observações</label><textarea id="f-obs" placeholder="Informações adicionais, documentos juntados..."></textarea></div>
+    <div class="btn-row">
+      <button class="btn" onclick="closeM('modal-novo')">Cancelar</button>
+      <button class="btn prim" onclick="salvar()">💾 Salvar registro</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETALHE -->
+<div class="modal-bg" id="modal-det" onclick="closeBg(event,'modal-det')">
+  <div class="modal"><div class="modal-hdr"><span class="modal-title">Detalhes do registro</span><button class="btn-close" onclick="closeM('modal-det')">×</button></div><div id="det-body"></div></div>
+</div>
+
+<!-- MODAL BAIXA -->
+<div class="modal-bg" id="modal-baixa" onclick="closeBg(event,'modal-baixa')">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-hdr"><span class="modal-title">Confirmar baixa</span><button class="btn-close" onclick="closeM('modal-baixa')">×</button></div>
+    <div id="baixa-body"></div>
+    <div class="btn-row">
+      <button class="btn" onclick="closeM('modal-baixa')">Cancelar</button>
+      <button class="btn succ" onclick="confirmarBaixa()">✔ Confirmar baixa</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading-overlay"><div class="spinner"></div><span style="font-size:13px;color:var(--text2)">Sincronizando...</span></div>
+<div id="toast"></div>
+
+<script>
+let session = null, records = [], tipoSel = 'obito', baixaId = null, currentTab = 'pendentes';
+let API_URL = '';
+
+// ── SETUP ──────────────────────────────────────────────────────────
+function irSetup() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+  document.getElementById('setup-url').value = localStorage.getItem('pf_api_url') || '';
+}
+
+async function testarURL() {
+  const url = document.getElementById('setup-url').value.trim();
+  const el = document.getElementById('test-result');
+  if (!url) { el.innerHTML = '<span class="badge-err">Informe a URL</span>'; return; }
+  el.innerHTML = 'Testando...';
+  try {
+    const r = await apiFetch(url, 'getAll', {});
+    if (r.records !== undefined) el.innerHTML = '<span class="badge-ok">✔ Conexão OK — ' + r.records.length + ' registros encontrados</span>';
+    else el.innerHTML = '<span class="badge-err">Erro: ' + JSON.stringify(r) + '</span>';
+  } catch(e) { el.innerHTML = '<span class="badge-err">Falha: ' + e.message + '</span>'; }
+}
+
+function salvarURL() {
+  const url = document.getElementById('setup-url').value.trim();
+  if (!url) { toast('Cole a URL do Apps Script.', true); return; }
+  localStorage.setItem('pf_api_url', url);
+  API_URL = url;
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  toast('URL salva! Faça login.');
+}
+
+// ── API ────────────────────────────────────────────────────────────
+async function apiFetch(url, action, data) {
+  const body = JSON.stringify({ action, ...data });
+  const r = await fetch(url, {
+    method: 'POST', redirect: 'follow',
+    body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+  });
+  return r.json();
+}
+
+async function api(action, data = {}) {
+  setSyncing(true);
+  try {
+    const res = await apiFetch(API_URL, action, data);
+    setSyncing(false);
+    return res;
+  } catch(e) {
+    setSyncErr();
+    throw e;
+  }
+}
+
+function setSyncing(v) {
+  const d = document.getElementById('sync-dot');
+  const t = document.getElementById('sync-txt');
+  if (v) { d.className = 'sync-dot syncing'; t.textContent = 'Sincronizando...'; }
+  else { d.className = 'sync-dot'; t.textContent = 'Sincronizado'; }
+}
+
+function setSyncErr() {
+  document.getElementById('sync-dot').className = 'sync-dot err';
+  document.getElementById('sync-txt').textContent = 'Erro de conexão';
+}
+
+// ── AUTH ───────────────────────────────────────────────────────────
+function doLogin() {
+  const nome = document.getElementById('login-nome').value.trim();
+  const perfil = document.getElementById('login-perfil').value;
+  if (!nome || !perfil) { toast('Preencha nome e perfil.', true); return; }
+  session = { nome, perfil };
+  localStorage.setItem('pf_session', JSON.stringify(session));
+  iniciarApp();
+}
+
+function doLogout() {
+  localStorage.removeItem('pf_session');
+  session = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+}
+
+function iniciarApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('t-nome').textContent = session.nome;
+  document.getElementById('t-perfil').textContent = session.perfil === 'gestor' ? 'Gestor — Baixas' : 'Procurador(a) Fiscal';
+  const av = document.getElementById('av');
+  av.textContent = session.nome.charAt(0).toUpperCase();
+  av.className = 'avatar ' + session.perfil;
+  document.getElementById('f-autor').value = session.nome;
+  const mes = new Date();
+  document.getElementById('r-mes').value = mes.getFullYear() + '-' + String(mes.getMonth()+1).padStart(2,'0');
+  carregarRegistros();
+}
+
+// ── DATA ───────────────────────────────────────────────────────────
+async function carregarRegistros(silent) {
+  if (!silent) showLoading(true);
+  try {
+    const res = await api('getAll');
+    records = (res.records || []).map(r => ({ ...r, Valor: Number(r.Valor)||0 }));
+    updateMetrics();
+    renderTabela();
+    renderRelatorio();
+  } catch(e) { toast('Erro ao carregar dados.', true); }
+  showLoading(false);
+}
+
+function updateMetrics() {
+  document.getElementById('m-total').textContent = records.length;
+  document.getElementById('m-obito').textContent = records.filter(r=>r.Tipo==='obito').length;
+  document.getElementById('m-1184').textContent = records.filter(r=>r.Tipo==='1184').length;
+  document.getElementById('m-pend').textContent = records.filter(r=>r.Status==='pendente').length;
+  document.getElementById('m-baix').textContent = records.filter(r=>r.Status==='baixado').length;
+}
+
+// ── TABS ───────────────────────────────────────────────────────────
+function switchTab(t) {
+  currentTab = t;
+  ['pendentes','todos','meus','relatorio'].forEach(x => document.getElementById('tab-'+x).classList.toggle('active', x===t));
+  document.getElementById('view-lista').style.display = t==='relatorio' ? 'none' : '';
+  document.getElementById('view-relatorio').style.display = t==='relatorio' ? '' : 'none';
+  if (t !== 'relatorio') renderTabela();
+}
+
+// ── TABELA ─────────────────────────────────────────────────────────
+function filteredRecords() {
+  const s = document.getElementById('search').value.toLowerCase();
+  const tipo = document.getElementById('f-tipo').value;
+  const status = document.getElementById('f-status').value;
+  const mes = document.getElementById('f-mes').value;
+  return records.filter(r => {
+    if (currentTab==='pendentes' && r.Status!=='pendente') return false;
+    if (currentTab==='meus' && r.Autor!==session.nome) return false;
+    if (s && !r.Numero.toLowerCase().includes(s) && !r.Executado.toLowerCase().includes(s) && !(r.CDA||'').toLowerCase().includes(s)) return false;
+    if (tipo && r.Tipo!==tipo) return false;
+    if (status && r.Status!==status) return false;
+    if (mes && !(r.DataISO||'').startsWith(mes)) return false;
+    return true;
+  }).sort((a,b) => Number(b.ID) - Number(a.ID));
+}
+
+function diasChip(r) {
+  if (r.Status==='baixado') return '';
+  const d = Math.floor((Date.now() - new Date(r.DataISO)) / 86400000);
+  if (d<=7) return `<span class="dias-chip d-ok">${d}d</span>`;
+  if (d<=20) return `<span class="dias-chip d-al">${d}d</span>`;
+  return `<span class="dias-chip d-lt">${d}d</span>`;
+}
+
+function renderTabela() {
+  const lista = filteredRecords();
+  const titulos = { pendentes:'Pendentes de baixa', todos:'Todos os registros', meus:'Meus registros' };
+  document.getElementById('lista-title').textContent = titulos[currentTab]||'';
+  const tbody = document.getElementById('tbody');
+  if (!lista.length) { tbody.innerHTML = `<tr><td colspan="11" class="empty-row">Nenhum registro encontrado.</td></tr>`; return; }
+  tbody.innerHTML = lista.map(r => {
+    const tipoBadge = r.Tipo==='obito' ? '<span class="badge b-obit">Óbito</span>' : '<span class="badge b-1184">Tema 1184</span>';
+    const stBadge = r.Status==='baixado' ? '<span class="badge b-baix">Baixado</span>' : '<span class="badge b-pend">Pendente</span>';
+    const btnBaixa = session.perfil==='gestor' && r.Status==='pendente'
+      ? `<button class="btn succ sm" onclick="abrirBaixa('${r.ID}')">✔ Baixar</button>` : '';
+    return `<tr>
+      <td class="td-num">${r.Numero}</td>
+      <td style="font-size:12px">${r.CDA||'—'}</td>
+      <td class="td-max" title="${r.Executado}">${r.Executado}</td>
+      <td>${tipoBadge}</td>
+      <td style="font-size:12px">${r.Vara||'—'}</td>
+      <td class="td-val">R$ ${Number(r.Valor).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td style="font-size:12px">${r.Autor}</td>
+      <td style="font-size:12px">${r.Data}</td>
+      <td>${diasChip(r)}</td>
+      <td>${stBadge}</td>
+      <td><div class="btn-group"><button class="btn ico sm" onclick="verDetalhe('${r.ID}')" title="Detalhes">🔍</button>${btnBaixa}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function limparF() {
+  ['search','f-tipo','f-status','f-mes'].forEach(id => document.getElementById(id).value = '');
+  renderTabela();
+}
+
+// ── MODAL NOVO ─────────────────────────────────────────────────────
+function abrirModal() {
+  ['f-num','f-cda','f-vara','f-exec','f-cpf','f-exer','f-obs'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-val').value = '';
+  document.getElementById('f-dfato').value = '';
+  document.getElementById('f-autor').value = session.nome;
+  selTipo('obito');
+  document.getElementById('modal-novo').classList.add('open');
+}
+
+function selTipo(t) {
+  tipoSel = t;
+  const oo = document.getElementById('opt-obit'), o1 = document.getElementById('opt-1184');
+  const info = document.getElementById('tipo-info');
+  if (t==='obito') {
+    oo.className='tipo-opt sel-obit'; o1.className='tipo-opt';
+    info.className='info-box red';
+    info.textContent='Extinção por falecimento do executado antes da citação (art. 485, IX, CPC). O espólio não responde nesses casos. Deve ser comprovada por certidão de óbito.';
+  } else {
+    o1.className='tipo-opt sel-1184'; oo.className='tipo-opt';
+    info.className='info-box';
+    info.textContent='Tema 1184 STF (RE 1355208): extinção quando o custo da cobrança é desproporcional ao valor do crédito. Aplica-se o parâmetro de baixo valor definido pela Fazenda Municipal.';
+  }
+}
+
+async function salvar() {
+  const numero = document.getElementById('f-num').value.trim();
+  const cda = document.getElementById('f-cda').value.trim();
+  const exec = document.getElementById('f-exec').value.trim();
+  const val = document.getElementById('f-val').value;
+  if (!numero || !exec || !val) { toast('Preencha os campos obrigatórios (*).', true); return; }
+  showLoading(true);
+  try {
+    const res = await api('add', {
+      numero, cda, executado: exec,
+      cpf: document.getElementById('f-cpf').value.trim(),
+      vara: document.getElementById('f-vara').value.trim(),
+      valor: parseFloat(val)||0,
+      exercicio: document.getElementById('f-exer').value.trim(),
+      datafato: document.getElementById('f-dfato').value,
+      tipo: tipoSel,
+      autor: session.nome,
+      obs: document.getElementById('f-obs').value.trim()
+    });
+    if (res.ok) {
+      closeM('modal-novo');
+      await carregarRegistros(true);
+      toast('Registro salvo com sucesso.');
+    } else toast('Erro: ' + (res.error||'desconhecido'), true);
+  } catch(e) { toast('Erro ao salvar.', true); }
+  showLoading(false);
+}
+
+// ── DETALHE ────────────────────────────────────────────────────────
+function verDetalhe(id) {
+  const r = records.find(x => String(x.ID) === String(id));
+  if (!r) return;
+  const tp = r.Tipo==='obito' ? '<span class="badge b-obit">Óbito antes da citação</span>' : '<span class="badge b-1184">Tema 1184 STF</span>';
+  const st = r.Status==='baixado' ? '<span class="badge b-baix">Baixado</span>' : '<span class="badge b-pend">Pendente</span>';
+  let logHtml = '';
+  try {
+    const log = Array.isArray(r.Log) ? r.Log : JSON.parse(r.Log||'[]');
+    if (log.length) logHtml = `<hr class="divider"><div class="sec">Histórico</div>${log.map(l=>`<div class="log-item">${l}</div>`).join('')}`;
+  } catch(e) {}
+  document.getElementById('det-body').innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:1rem">${tp} ${st}</div>
+    <div class="det-grid">
+      <div class="det-item"><label>Nº do processo</label><span style="font-family:monospace">${r.Numero}</span></div>
+      <div class="det-item"><label>CDA</label><span>${r.CDA||'—'}</span></div>
+      <div class="det-item det-full"><label>Executado</label><span>${r.Executado}</span></div>
+      <div class="det-item"><label>CPF / CNPJ</label><span>${r.CPF||'—'}</span></div>
+      <div class="det-item"><label>Vara / Juízo</label><span>${r.Vara||'—'}</span></div>
+      <div class="det-item"><label>Valor da dívida</label><span style="font-weight:600">R$ ${Number(r.Valor).toLocaleString('pt-BR',{minimumFractionDigits:2})}</span></div>
+      <div class="det-item"><label>Exercício fiscal</label><span>${r.Exercicio||'—'}</span></div>
+      <div class="det-item"><label>Data do evento</label><span>${r.DataFato||'—'}</span></div>
+      <div class="det-item"><label>Registrado por</label><span>${r.Autor}</span></div>
+      <div class="det-item"><label>Data do registro</label><span>${r.Data}</span></div>
+      ${r.BaixadoPor ? `<div class="det-item"><label>Baixado por</label><span>${r.BaixadoPor}</span></div><div class="det-item"><label>Data da baixa</label><span>${r.BaixadoEm}</span></div>` : ''}
+      ${r.Obs ? `<div class="det-item det-full"><label>Observações</label><span>${r.Obs}</span></div>` : ''}
+    </div>${logHtml}`;
+  document.getElementById('modal-det').classList.add('open');
+}
+
+// ── BAIXA ──────────────────────────────────────────────────────────
+function abrirBaixa(id) {
+  if (session.perfil !== 'gestor') { toast('Apenas gestores podem dar baixa.', true); return; }
+  baixaId = id;
+  const r = records.find(x => String(x.ID) === String(id));
+  document.getElementById('baixa-body').innerHTML = `
+    <p style="font-size:13px;color:var(--text2);margin-bottom:1rem">Confirma a baixa deste registro?</p>
+    <div class="info-box"><strong>${r.Numero}</strong><br>${r.Executado}<br>R$ ${Number(r.Valor).toLocaleString('pt-BR',{minimumFractionDigits:2})} · ${r.Tipo==='obito'?'Óbito antes citação':'Tema 1184 STF'}</div>
+    <div class="fg mt"><label>Observação da baixa (opcional)</label><textarea id="obs-baixa" placeholder="Ex: Petição protocolada, decisão prolatada..."></textarea></div>`;
+  document.getElementById('modal-baixa').classList.add('open');
+}
+
+async function confirmarBaixa() {
+  showLoading(true);
+  try {
+    const res = await api('baixa', {
+      id: baixaId,
+      baixadoPor: session.nome,
+      obs: document.getElementById('obs-baixa').value.trim()
+    });
+    if (res.ok) {
+      closeM('modal-baixa');
+      await carregarRegistros(true);
+      toast('Baixa registrada com sucesso.');
+    } else toast('Erro: ' + (res.error||'desconhecido'), true);
+  } catch(e) { toast('Erro ao registrar baixa.', true); }
+  showLoading(false);
+}
+
+// ── RELATÓRIO ──────────────────────────────────────────────────────
+function renderRelatorio() {
+  const mes = document.getElementById('r-mes').value;
+  const lista = records.filter(r => (r.DataISO||'').startsWith(mes));
+  const vTotal = lista.reduce((s,r)=>s+Number(r.Valor),0);
+  document.getElementById('r-stats').innerHTML = `
+    <div class="rstat"><div class="rstat-label">Registros no mês</div><div class="rstat-val">${lista.length}</div></div>
+    <div class="rstat"><div class="rstat-label">Óbito antes citação</div><div class="rstat-val">${lista.filter(r=>r.Tipo==='obito').length}</div></div>
+    <div class="rstat"><div class="rstat-label">Tema 1184 STF</div><div class="rstat-val">${lista.filter(r=>r.Tipo==='1184').length}</div></div>
+    <div class="rstat"><div class="rstat-label">Valor total (R$)</div><div class="rstat-val">${vTotal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</div></div>`;
+  if (!lista.length) { document.getElementById('r-table').innerHTML = '<p style="color:var(--text2);font-size:13px;padding:1rem 0">Nenhum registro neste mês.</p>'; return; }
+  document.getElementById('r-table').innerHTML = `<table><thead><tr><th>Nº Processo</th><th>CDA</th><th>Executado</th><th>Tipo</th><th class="text-right">Valor</th><th>Registrado por</th><th>Status</th><th>Baixado por</th></tr></thead><tbody>${lista.map(r=>`<tr>
+    <td class="td-num">${r.Numero}</td><td style="font-size:12px">${r.CDA||'—'}</td><td>${r.Executado}</td>
+    <td>${r.Tipo==='obito'?'<span class="badge b-obit">Óbito</span>':'<span class="badge b-1184">Tema 1184</span>'}</td>
+    <td class="td-val">R$ ${Number(r.Valor).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+    <td style="font-size:12px">${r.Autor}</td>
+    <td>${r.Status==='baixado'?'<span class="badge b-baix">Baixado</span>':'<span class="badge b-pend">Pendente</span>'}</td>
+    <td style="font-size:12px">${r.BaixadoPor||'—'}</td>
+  </tr>`).join('')}</tbody></table>`;
+}
+
+// ── EXPORTAR ───────────────────────────────────────────────────────
+function exportarExcel() {
+  const lista = filteredRecords();
+  if (!lista.length) { toast('Nenhum registro para exportar.', true); return; }
+  const rows = lista.map(r => ({
+    'Nº Processo':r.Numero,'CDA':r.CDA||'','Executado':r.Executado,'CPF/CNPJ':r.CPF||'',
+    'Tipo':r.Tipo==='obito'?'Óbito antes da citação':'Tema 1184 STF',
+    'Vara':r.Vara||'','Valor (R$)':r.Valor,'Exercício':r.Exercicio||'',
+    'Data evento':r.DataFato||'','Registrado por':r.Autor,'Data registro':r.Data,
+    'Status':r.Status==='baixado'?'Baixado':'Pendente',
+    'Baixado por':r.BaixadoPor||'','Data baixa':r.BaixadoEm||'','Observações':r.Obs||''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Execuções Extintas');
+  XLSX.writeFile(wb, `procuradoria_execucoes_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('Planilha exportada.');
+}
+
+function exportarRelatorio() {
+  const mes = document.getElementById('r-mes').value;
+  const lista = records.filter(r=>(r.DataISO||'').startsWith(mes));
+  if (!lista.length) { toast('Nenhum registro neste mês.', true); return; }
+  const rows = lista.map(r => ({
+    'Nº Processo':r.Numero,'CDA':r.CDA||'','Executado':r.Executado,
+    'Tipo':r.Tipo==='obito'?'Óbito antes da citação':'Tema 1184 STF',
+    'Valor (R$)':r.Valor,'Registrado por':r.Autor,
+    'Status':r.Status==='baixado'?'Baixado':'Pendente',
+    'Baixado por':r.BaixadoPor||'','Data baixa':r.BaixadoEm||''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  const [ano,m] = mes.split('-');
+  XLSX.utils.book_append_sheet(wb, ws, `Relatório ${m}-${ano}`);
+  XLSX.writeFile(wb, `relatorio_${mes}.xlsx`);
+  toast('Relatório exportado.');
+}
+
+// ── UTILS ──────────────────────────────────────────────────────────
+function closeM(id) { document.getElementById(id).classList.remove('open'); }
+function closeBg(e, id) { if (e.target.id===id) closeM(id); }
+function showLoading(v) { document.getElementById('loading-overlay').classList.toggle('show', v); }
+function toast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = err ? 'err show' : 'show';
+  clearTimeout(t._t); t._t = setTimeout(()=>t.className='', 2800);
+}
+
+// ── INIT ───────────────────────────────────────────────────────────
+(function() {
+  API_URL = localStorage.getItem('pf_api_url') || '';
+  const saved = localStorage.getItem('pf_session');
+  if (!API_URL) {
+    document.getElementById('setup-screen').style.display = 'flex';
+    return;
+  }
+  if (saved) {
+    try { session = JSON.parse(saved); iniciarApp(); return; } catch(e) {}
+  }
+  document.getElementById('login-screen').style.display = 'flex';
+})();
+</script>
+</body>
+</html>
